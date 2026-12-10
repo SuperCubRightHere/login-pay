@@ -52,6 +52,8 @@ input:disabled{color:var(--sub);background:var(--bg)}
 .pick span{min-width:0}
 .need{font-size:14px;font-size:clamp(14px,3.9vw,17px);font-weight:800;color:var(--warn);line-height:1.4;margin:0 2px 10px}
 .need:empty{display:none}
+.nnote{font-size:13px;font-size:clamp(13px,3.6vw,16px);color:var(--sub);line-height:1.5;margin:-6px 2px 12px}
+.nnote:empty{display:none}
 .bar{position:fixed;left:0;right:0;bottom:0;padding:10px 16px calc(10px + env(safe-area-inset-bottom,0px));background:var(--bg);border-top:1px solid var(--line);display:flex;gap:8px;max-width:520px;margin:0 auto}
 .btn{display:block;flex:1 1 0;min-width:0;border:0;border-radius:16px;padding:16px 10px;font-size:15px;font-size:clamp(15px,4.3vw,19px);font-weight:800;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;background:var(--pri);color:#fff;cursor:pointer;font-family:inherit}
 .btn:disabled{background:var(--dis);cursor:not-allowed}
@@ -171,7 +173,8 @@ function render(){
   h+='<div class="card"><div class="lbl">③ 입금자명 (한글 2글자 이상)</div><input type="text" id="nm" placeholder="'+(hasBr?"입금자 이름":"먼저 층과 지점을 선택해 주세요")+'" maxlength="20" value="'+esc(S.name)+'"'+(hasBr?"":" disabled")+'>'+
    '<div class="hint" id="nh">'+nameMsg()+'</div>'+
    '<div class="nameWarn" id="nw"><b>입금자명과 동일한 이름을 입력해 주세요!</b> (다르면 입금 확인이 불가합니다)</div></div>';
-  if(hasBr&&!nameOk())h+='<div class="note" style="margin:-6px 2px 12px">입금자명까지 입력하면 다음으로 넘어갈 수 있어요.</div>';
+  if(hasBr&&!nameOk())h+='<div class="nnote" id="nn">입금자명까지 입력하면 다음으로 넘어갈 수 있어요.</div>';
+  else h+='<div class="nnote" id="nn"></div>';
   h+='<div class="need" id="need"></div>';
   b='<button class="btn" id="next">다음 →</button>';
  } else if(S.step===1){
@@ -233,10 +236,13 @@ function next(){
  window.scrollTo(0,0);render();
 }
 function upd(){
+ var hasBr=!!(S.branch&&String(S.branch).trim());
  var nm=document.getElementById("nm");
- if(nm&&S.step===0){var hasBr=!!(S.branch&&String(S.branch).trim());nm.disabled=!hasBr;nm.placeholder=hasBr?"입금자 이름":"먼저 층과 지점을 선택해 주세요"}
+ if(nm&&S.step===0){nm.disabled=!hasBr;nm.placeholder=hasBr?"입금자 이름":"먼저 층과 지점을 선택해 주세요"}
  var need=document.getElementById("need");
  if(need&&S.step===0&&placeOk())need.textContent="";
+ var nn=document.getElementById("nn");
+ if(nn&&S.step===0)nn.textContent=(hasBr&&!nameOk())?"입금자명까지 입력하면 다음으로 넘어갈 수 있어요.":"";
 }
 // 하단 고정 바 높이만큼 본문 아래를 비워, 어떤 글자 크기에서도 버튼이 가려지지 않게 한다
 function syncBarSpace(){
