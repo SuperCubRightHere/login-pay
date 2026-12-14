@@ -102,6 +102,10 @@ var won=function(n){return n.toLocaleString("ko-KR")+"원"};
 var total=function(){return TIERS.reduce(function(a,t){return a+S.q[t.k]},0)};
 var amount=function(){return TIERS.reduce(function(a,t){return a+S.q[t.k]*t.p},0)+S.remote*REMOTE};
 var floorLabel=function(){var f=S.other?S.otherVal.trim():S.floor;return f?f+"층":""};
+// 시트로 보내는 층 값 — 기타로 접수한 건은 어느 층을 적었든 '기타' 탭에 남긴다.
+// (Code.gs tabForFloor_ 는 순수 숫자 층만 'N층' 탭으로 보내고 나머지는 기타 탭에 넣는다)
+// 몇 층인지는 '기타 · 6층' 처럼 붙여 B열과 입금관리 앱에 그대로 보이게 한다.
+var sendFloor=function(){if(!S.other)return S.floor;var v=S.otherVal.trim();if(!v)return "기타";return "기타 · "+(/층$/.test(v)?v:v+"층")};
 var brLabel=function(){return esc(S.branch||"")};
 var nameOk=function(){var n=S.name.trim();return n.length>=2&&/^[가-힣]+$/.test(n)};
 var nameMsg=function(){var n=S.name.trim();if(!S.name.length||nameOk())return "";if(/[\u3131-\u318E]/.test(n))return "자음·모음만은 입력할 수 없어요. 완성된 글자로 입력해 주세요";if(/[^가-힣]/.test(n))return "이름은 한글만 입력할 수 있어요 (영어·숫자·특수기호 불가)";return "이름을 2글자 이상 입력해 주세요"};
@@ -125,7 +129,7 @@ function send(force){
  var key=contentKey();
  if(!force&&S.savedKey===key&&S.sync!=="fail")return;   // 같은 내용은 한 번만, 실패했으면 다시 시도
  S.savedKey=key;S.sync="pending";S.saveErr="";
- var body=JSON.stringify({secret:CONFIG.sheetSecret,floor:S.other?S.otherVal.trim():S.floor,branch:S.branch,name:S.name.trim(),qty:total(),remoteCount:S.remote,baseAmount:TIERS.reduce(function(a,t){return a+S.q[t.k]*t.p},0),remoteAmount:S.remote*REMOTE});
+ var body=JSON.stringify({secret:CONFIG.sheetSecret,floor:sendFloor(),branch:S.branch,name:S.name.trim(),qty:total(),remoteCount:S.remote,baseAmount:TIERS.reduce(function(a,t){return a+S.q[t.k]*t.p},0),remoteAmount:S.remote*REMOTE});
  if(S.step>=2)render();
  function done(state,err){if(S.savedKey!==key)return;S.sync=state;S.saveErr=err||"";if(S.step>=2)render()}
  try{
