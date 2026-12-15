@@ -90,14 +90,15 @@ var CONFIG={bank:"카카오뱅크",account:"3333-38-9798684",holder:"로젠택�
 var FLOORS=[3,6,7,8,9,19,20,21];
 var BRANCHES={3:["SFP지점"],6:["충청 SFP지점"],7:["대전 LCA센터","혁신지점"],8:["선사지점","둔산청사지점"],9:["대전청사지점"],19:["일류지점","대훈지점","한밭지점"],20:["유성지점","대전지점"],21:["삼천지점","스타지점","대전금융"]};
 var TIERS=[
- {k:"basic",n:"기본",d:"5kg 미만",p:3000},
+ {k:"basic",n:"기본",d:"",p:3000},
+ {k:"small",n:"소형",d:"5kg 미만",p:4000},
  {k:"mid",n:"중형",d:"5kg 이상 9kg 미만",p:5000},
  {k:"large",n:"중대형",d:"10kg 이상 15kg 미만",p:7000},
  {k:"xl",n:"대형",d:"15kg 이상 20kg 미만",p:9000}];
 var REMOTE=3000;
 // step 0·1·2 = 1·2·3페이지, step 3 = 접수 완료 화면
 var LAST=3;
-var S={step:0,floor:null,other:false,otherVal:"",branch:null,name:"",q:{basic:0,mid:0,large:0,xl:0},remote:0,savedKey:null,sync:"",saveErr:""};
+var S={step:0,floor:null,other:false,otherVal:"",branch:null,name:"",q:{basic:0,small:0,mid:0,large:0,xl:0},remote:0,savedKey:null,sync:"",saveErr:""};
 var won=function(n){return n.toLocaleString("ko-KR")+"원"};
 var total=function(){return TIERS.reduce(function(a,t){return a+S.q[t.k]},0)};
 var amount=function(){return TIERS.reduce(function(a,t){return a+S.q[t.k]*t.p},0)+S.remote*REMOTE};
@@ -115,7 +116,7 @@ var placeOk=function(){var f=S.other?S.otherVal.trim().length>0:S.floor!==null;r
 var okInput=function(){return placeOk()&&total()>0};
 // 접수 내용 지문 — 층·지점·이름·수량·도서산간이 그대로면 같은 건으로 본다(중복 저장 방지)
 function contentKey(){
- return [(S.other?S.otherVal.trim():S.floor)||"",S.branch||"",S.name.trim(),S.q.basic,S.q.mid,S.q.large,S.q.xl,S.remote].join("|")}
+ return [(S.other?S.otherVal.trim():S.floor)||"",S.branch||"",S.name.trim(),S.q.basic,S.q.small,S.q.mid,S.q.large,S.q.xl,S.remote].join("|")}
 // 시트가 돌려준 오류 코드 → 손님이 바로 고칠 수 있는 말
 var SAVE_ERR={invalid_name:"입금자명을 다시 확인해 주세요",invalid_qty:"택배 개수를 다시 확인해 주세요",invalid_remote_count:"도서산간 건수를 다시 확인해 주세요",invalid_remote_amount:"도서산간 금액을 다시 확인해 주세요",invalid_request:"접수 내용을 다시 확인해 주세요",invalid_secret:"접수 연결 설정을 확인해 주세요"};
 // 시트 저장 상태 배지 (완료 화면 상단)
@@ -156,7 +157,7 @@ function pick(){
  var t=[];t.push(esc((floorLabel()+' '+brLabel()).trim()));t.push(esc(S.name.trim()));
  return '<div class="pick"><span>📍 '+(t[0]||"-")+'</span><span>👤 '+(t[1]||"-")+'</span></div>'}
 function tiersHtml(){
- return TIERS.map(function(t){return '<div class="row"><div><b>'+t.n+' · '+won(t.p)+'</b><small>'+t.d+'</small></div><div class="qty"><button data-m="'+t.k+'">−</button><span>'+S.q[t.k]+'</span><button data-p="'+t.k+'">+</button></div></div>'}).join("")}
+ return TIERS.map(function(t){return '<div class="row"><div><b>'+t.n+' · '+won(t.p)+'</b>'+(t.d?'<small>'+t.d+'</small>':'')+'</div><div class="qty"><button data-m="'+t.k+'">−</button><span>'+S.q[t.k]+'</span><button data-p="'+t.k+'">+</button></div></div>'}).join("")}
 function remoteHtml(){
  return '<div class="row"><div><b>도서산간 · +'+won(REMOTE)+'</b><small>위 택배 중 해당 개수 (총 개수에 포함 안 됨)</small></div><div class="qty"><button data-m="remote">−</button><span>'+S.remote+'</span><button data-p="remote">+</button></div></div>'}
 function amountHtml(){
@@ -206,7 +207,7 @@ function render(){
   h=head("내용 확인 · 접수","확인하고 누르면 접수와 송금 화면이 함께 열려요");
   h+='<div class="card"><div class="sum"><span class="note">위치</span><b>'+esc((floorLabel()+' '+brLabel()).trim())+'</b></div>'+
    '<div class="sum"><span class="note">입금자명</span><b>'+esc(S.name.trim())+'</b></div></div>';
-  h+='<div class="card">'+TIERS.filter(function(t){return S.q[t.k]>0}).map(function(t){return '<div class="sum"><span>'+t.n+' ('+t.d+') × '+S.q[t.k]+'</span><b>'+won(S.q[t.k]*t.p)+'</b></div>'}).join("")+
+  h+='<div class="card">'+TIERS.filter(function(t){return S.q[t.k]>0}).map(function(t){return '<div class="sum"><span>'+t.n+(t.d?' ('+t.d+')':'')+' × '+S.q[t.k]+'</span><b>'+won(S.q[t.k]*t.p)+'</b></div>'}).join("")+
    '<div class="sum"><span class="note">택배 총 개수</span><b>'+total()+'개</b></div>'+
    '<div class="sum"><span class="note">도서산간</span><b>'+(S.remote>0?"O ("+S.remote+"건) · +"+won(S.remote*REMOTE):"X")+'</b></div>'+
    '<div class="sum big"><span>총 금액</span><span>'+won(amount())+'</span></div></div>';
@@ -306,7 +307,7 @@ function bind(){
  // [화물 접수하고 N원 토스로 송금] = 한 번에 시트 저장(입금대기)과 토스 송금 화면 열기를 동시에 한다
  var ts=document.getElementById("toss");if(ts)ts.onclick=function(){send();S.step=LAST;window.scrollTo(0,0);render();location.href="supertoss://send?amount="+amount()+"&bank="+encodeURIComponent(CONFIG.bank)+"&accountNo="+CONFIG.account.replace(/\D/g,"")+"&origin=qr"};
  var rs=document.getElementById("rs");if(rs)rs.onclick=function(){send(true)};
- var re=document.getElementById("re");if(re)re.onclick=function(){S={step:0,floor:null,other:false,otherVal:"",branch:null,name:"",q:{basic:0,mid:0,large:0,xl:0},remote:0,savedKey:null,sync:"",saveErr:""};render()};
+ var re=document.getElementById("re");if(re)re.onclick=function(){S={step:0,floor:null,other:false,otherVal:"",branch:null,name:"",q:{basic:0,small:0,mid:0,large:0,xl:0},remote:0,savedKey:null,sync:"",saveErr:""};render()};
 }
 // ── 처음 화면(QR 촬영 직후) 3초 안내 오버레이 ─────────────────────
 // 송장에 이름·전화번호·주소를 안 적어 입금 확인이 안 되는 일을 줄이려고
