@@ -41,9 +41,11 @@ input:disabled{color:var(--sub);background:var(--bg)}
 .row>div:first-child{min-width:0}
 .row b{font-size:17px;font-size:clamp(17px,4.8vw,21px);display:block;line-height:1.3}
 .row small{color:var(--sub);font-size:13px;font-size:clamp(13px,3.5vw,15px)}
-.qty{display:flex;align-items:center;gap:8px;flex:0 0 auto}
+.qty{display:flex;align-items:center;gap:6px;flex:0 0 auto}
 .qty button{width:min(2.5em,56px);height:min(2.5em,56px);border-radius:50%;border:0;background:var(--line);color:var(--tx);font-size:clamp(18px,5vw,24px);font-weight:700;line-height:1;cursor:pointer}
 .qty span{min-width:1.4em;text-align:center;font-size:20px;font-size:clamp(20px,5.5vw,24px);font-weight:800}
+.qty input{width:2.7em;max-width:76px;min-width:0;padding:4px 2px;text-align:center;font-size:clamp(18px,5.2vw,24px);font-weight:800;line-height:1.15;border:2px solid var(--line);border-radius:12px;background:var(--card);color:var(--tx);font-family:inherit}
+.qty input:focus{border-color:var(--pri)}
 .sum{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:6px 10px;font-size:15px;font-size:clamp(15px,4.2vw,19px);padding:6px 0;line-height:1.35}
 .sum>span,.sum>b{min-width:0}
 .sum b{text-align:right;flex:0 1 auto;margin-left:auto}
@@ -98,7 +100,7 @@ var TIERS=[
 var REMOTE=3000;
 // step 0·1·2 = 1·2·3페이지, step 3 = 접수 완료 화면
 var LAST=3;
-var S={step:0,floor:null,other:false,otherVal:"",branch:null,name:"",q:{basic:0,small:0,mid:0,large:0,xl:0},remote:0,savedKey:null,sync:"",saveErr:""};
+var S={step:0,floor:null,other:false,otherVal:"",branch:null,name:"",q:{basic:0,small:0,mid:0,large:0,xl:0},remote:0,qmsg:"",savedKey:null,sync:"",saveErr:""};
 var won=function(n){return n.toLocaleString("ko-KR")+"원"};
 var total=function(){return TIERS.reduce(function(a,t){return a+S.q[t.k]},0)};
 var amount=function(){return TIERS.reduce(function(a,t){return a+S.q[t.k]*t.p},0)+S.remote*REMOTE};
@@ -156,14 +158,82 @@ function head(t,s){return '<div class="top"><span class="stepno">'+(S.step+1)+' 
 function pick(){
  var t=[];t.push(esc((floorLabel()+' '+brLabel()).trim()));t.push(esc(S.name.trim()));
  return '<div class="pick"><span>📍 '+(t[0]||"-")+'</span><span>👤 '+(t[1]||"-")+'</span></div>'}
+function qtyInputHtml(k,label){
+ return '<input class="qn" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" data-q="'+k+'" id="qi-'+k+'" value="'+qtyOf(k)+'" aria-label="'+label+' 개수">'}
 function tiersHtml(){
- return TIERS.map(function(t){return '<div class="row"><div><b>'+t.n+' · '+won(t.p)+'</b>'+(t.d?'<small>'+t.d+'</small>':'')+'</div><div class="qty"><button data-m="'+t.k+'">−</button><span>'+S.q[t.k]+'</span><button data-p="'+t.k+'">+</button></div></div>'}).join("")}
+ return TIERS.map(function(t){return '<div class="row"><div><b>'+t.n+' · '+won(t.p)+'</b>'+(t.d?'<small>'+t.d+'</small>':'')+'</div><div class="qty"><button data-m="'+t.k+'" aria-label="'+t.n+' 빼기">−</button>'+qtyInputHtml(t.k,t.n)+'<button data-p="'+t.k+'" aria-label="'+t.n+' 더하기">+</button></div></div>'}).join("")}
 function remoteHtml(){
- return '<div class="row"><div><b>도서산간 · +'+won(REMOTE)+'</b><small>위 택배 중 해당 개수 (총 개수에 포함 안 됨)</small></div><div class="qty"><button data-m="remote">−</button><span>'+S.remote+'</span><button data-p="remote">+</button></div></div>'}
-function amountHtml(){
- return '<div class="card"><div class="lbl">예상 금액</div><div class="sum"><span>택배 '+total()+'개</span><b>'+won(amount()-S.remote*REMOTE)+'</b></div>'+
+ return '<div class="row"><div><b>도서산간 · +'+won(REMOTE)+'</b><small>위 택배 중 해당 개수 (총 개수에 포함 안 됨) · 최대 <span id="rmax">'+total()+'</span>개</small></div><div class="qty"><button data-m="remote" aria-label="도서산간 빼기">−</button>'+qtyInputHtml("remote","도서산간")+'<button data-p="remote" aria-label="도서산간 더하기">+</button></div></div>'}
+function amountInner(){
+ return '<div class="lbl">예상 금액</div><div class="sum"><span id="tcnt">택배 '+total()+'개</span><b>'+won(amount()-S.remote*REMOTE)+'</b></div>'+
   (S.remote>0?'<div class="sum"><span>도서산간 추가 × '+S.remote+'</span><b>'+won(S.remote*REMOTE)+'</b></div>':'')+
-  '<div class="sum big"><span>합계</span><span id="tt">'+won(amount())+'</span></div></div>'}
+  '<div class="sum big"><span>합계</span><span id="tt">'+won(amount())+'</span></div>'}
+function amountHtml(){
+ return '<div class="card" id="amtCard">'+amountInner()+'</div>'}
+// ── 수량 직접 입력 (한 번에 최대 500개) ─────────────────────
+var MAXQ=500;
+var QMSG_MAX="한 번에 최대 "+MAXQ+"개까지 접수할 수 있어요";
+// 입력 문자열 → 0 이상의 정수 문자열 (음수·소수·문자·앞자리 0 정리)
+function sanitizeQty(raw){
+ var s=String(raw==null?"":raw).trim();
+ if(!s)return "";
+ if(s.charAt(0)==="-")return "0";
+ var dot=s.indexOf(".");
+ if(dot>=0)s=s.slice(0,dot);
+ var d=s.replace(/[^\d]/g,"");
+ d=d.replace(/^0+(?=\d)/,"");
+ return d}
+function qtyOf(k){return k==="remote"?S.remote:S.q[k]}
+// 한도(일반 항목은 총 500개, 도서산간은 총 개수) 안으로 맞춰 저장. 넘치면 짧은 안내 문구를 남긴다.
+function applyQty(k,v){
+ v=Math.floor(Number(v));if(!isFinite(v)||v<0)v=0;
+ var m="";
+ if(k==="remote"){
+  var lim=total();
+  if(v>lim){v=lim;m="도서산간은 택배 개수(총 "+lim+"개)까지만 입력할 수 있어요"}
+  S.remote=v;
+ }else{
+  var rest=total()-S.q[k];
+  var lim2=MAXQ-rest;
+  if(v>lim2){v=lim2;m=QMSG_MAX}
+  S.q[k]=v;
+  if(S.remote>total()){S.remote=total();m="도서산간을 택배 개수(총 "+total()+"개)에 맞춰 줄였어요"}
+ }
+ S.qmsg=m;
+ return v}
+// 화면 전체를 다시 그리지 않고 수량 입력칸·예상 금액·도서산간 최대치·안내만 맞춘다(커서·포커스 유지)
+function syncQtyUI(skipKey){
+ var i,t,el;
+ for(i=0;i<TIERS.length;i++){t=TIERS[i];if(t.k===skipKey)continue;el=document.getElementById("qi-"+t.k);if(el)el.value=String(S.q[t.k])}
+ if(skipKey!=="remote"){el=document.getElementById("qi-remote");if(el)el.value=String(S.remote)}
+ el=document.getElementById("amtCard");if(el)el.innerHTML=amountInner();
+ el=document.getElementById("rmax");if(el)el.textContent=String(total());
+ el=document.getElementById("zeroNote");if(el)el.style.display=total()<1?"":"none";
+ el=document.getElementById("qh");if(el)el.textContent=S.qmsg||"";
+ el=document.getElementById("need");if(el&&total()>=1)el.textContent=""}
+function qtyInput(k,el){
+ var raw=el.value,d=sanitizeQty(raw);
+ if(d===""){if(raw!=="")el.value="";applyQty(k,0);syncQtyUI(k);return}
+ var v=applyQty(k,parseInt(d,10));
+ if(String(v)!==raw)el.value=String(v);
+ syncQtyUI(k)}
+function qtyBlur(k,el){
+ var cur=qtyOf(k),d=sanitizeQty(el.value),v=d===""?0:parseInt(d,10);
+ if(v!==cur||el.value!==String(cur)){v=applyQty(k,v);el.value=String(v);syncQtyUI(k)}
+ else el.value=String(cur)}
+function bumpQty(k,delta){
+ if(k==="remote"){
+  if(delta>0){if(S.remote<total()){S.remote++;S.qmsg=""}else S.qmsg="도서산간은 택배 개수(총 "+total()+"개)까지만 넣을 수 있어요"}
+  else{if(S.remote>0)S.remote--;S.qmsg=""}
+ }else if(delta>0){
+  if(S.q[k]>=MAXQ-(total()-S.q[k]))S.qmsg=QMSG_MAX;
+  else{S.q[k]++;S.qmsg=""}
+ }else{
+  S.qmsg="";
+  if(S.q[k]>0)S.q[k]--;
+  if(S.remote>total()){S.remote=total();S.qmsg="도서산간을 택배 개수(총 "+total()+"개)에 맞춰 줄였어요"}
+ }
+ render()}
 function acctHtml(){
  return '<div class="card"><div class="lbl">송금 계좌</div><b class="acct fit">'+esc(CONFIG.bank)+' <span class="nw">'+esc(CONFIG.account)+'</span></b><div class="holder fit">예금주: <span class="nw">'+esc(CONFIG.holder)+'</span></div>'+
   '<div class="note" style="margin-top:8px">아래 버튼 한 번이면 <b>접수와 동시에</b> '+won(amount())+'이 채워진 <b>토스 송금 화면</b>이 열려요.</div></div>'}
@@ -197,9 +267,9 @@ function render(){
   // ── 2페이지: 택배 개수 · 도서산간 ──
   h=head("몇 개 보내시나요?","택배 개수 · 도서산간");
   h+=pick();
-  h+='<div class="card"><div class="lbl">택배 개수</div><div class="subnote">무게 기준이며 크기를 포함합니다.</div>'+tiersHtml()+remoteHtml()+'</div>';
+  h+='<div class="card"><div class="lbl">택배 개수</div><div class="subnote">무게 기준이며 크기를 포함합니다.</div>'+tiersHtml()+remoteHtml()+'<div class="hint" id="qh" role="status">'+esc(S.qmsg||"")+'</div></div>';
   h+=amountHtml();
-  if(total()<1)h+='<div class="note" style="margin:-6px 2px 12px">보내실 택배 개수를 1개 이상 선택해 주세요.</div>';
+  h+='<div class="note" id="zeroNote" style="margin:-6px 2px 12px'+(total()<1?'':';display:none')+'">보내실 택배 개수를 1개 이상 입력해 주세요.</div>';
   h+='<div class="need" id="need"></div>';
   b='<button class="btn sec" id="back">← 이전</button><button class="btn" id="next">다음 →</button>';
  } else if(S.step===2){
@@ -240,7 +310,7 @@ function hintNeed(){
   else if(!(S.branch&&String(S.branch).trim())){msg="지점을 선택해 주세요";to=(S.other||!BRANCHES[S.floor])?"bo":null}
   else {msg=nameMsg()||"입금자 이름을 한글 2글자 이상 입력해 주세요";to="nm"}
  } else if(S.step===1){
-  msg="보내실 택배 개수를 1개 이상 선택해 주세요";
+  msg="보내실 택배 개수를 1개 이상 입력해 주세요";
  }
  if(need)need.textContent=msg;
  focusEl(to);
@@ -299,15 +369,16 @@ function bind(){
  var of=document.getElementById("of");if(of)of.oninput=function(){S.otherVal=of.value;upd()};
  var bo=document.getElementById("bo");if(bo)bo.oninput=function(){S.branch=bo.value.trim()||null;upd()};
  var nm=document.getElementById("nm");if(nm){nm.oninput=function(e){S.name=nm.value;if(!e.isComposing)document.getElementById("nh").textContent=nameMsg();upd()};nm.oncompositionend=function(){document.getElementById("nh").textContent=nameMsg()}}
- $("[data-p]").forEach(function(e){e.onclick=function(){var k=e.dataset.p;if(k==="remote"){if(S.remote<total())S.remote++}else S.q[k]++;render()}});
- $("[data-m]").forEach(function(e){e.onclick=function(){var k=e.dataset.m;if(k==="remote"){if(S.remote>0)S.remote--}else if(S.q[k]>0){S.q[k]--;if(S.remote>total())S.remote=total()}render()}});
+ $("[data-p]").forEach(function(e){e.onclick=function(){bumpQty(e.dataset.p,1)}});
+ $("[data-m]").forEach(function(e){e.onclick=function(){bumpQty(e.dataset.m,-1)}});
+ $("[data-q]").forEach(function(e){e.oninput=function(){qtyInput(e.dataset.q,e)};e.onblur=function(){qtyBlur(e.dataset.q,e)}});
  // [다음] = 페이지 이동만. 시트 저장은 3페이지의 접수 버튼 한 번이 한다.
  var nx=document.getElementById("next");if(nx)nx.onclick=next;
  var bk=document.getElementById("back");if(bk)bk.onclick=function(){S.step--;window.scrollTo(0,0);render()};
  // [화물 접수하고 N원 토스로 송금] = 한 번에 시트 저장(입금대기)과 토스 송금 화면 열기를 동시에 한다
  var ts=document.getElementById("toss");if(ts)ts.onclick=function(){send();S.step=LAST;window.scrollTo(0,0);render();location.href="supertoss://send?amount="+amount()+"&bank="+encodeURIComponent(CONFIG.bank)+"&accountNo="+CONFIG.account.replace(/\D/g,"")+"&origin=qr"};
  var rs=document.getElementById("rs");if(rs)rs.onclick=function(){send(true)};
- var re=document.getElementById("re");if(re)re.onclick=function(){S={step:0,floor:null,other:false,otherVal:"",branch:null,name:"",q:{basic:0,small:0,mid:0,large:0,xl:0},remote:0,savedKey:null,sync:"",saveErr:""};render()};
+ var re=document.getElementById("re");if(re)re.onclick=function(){S={step:0,floor:null,other:false,otherVal:"",branch:null,name:"",q:{basic:0,small:0,mid:0,large:0,xl:0},remote:0,qmsg:"",savedKey:null,sync:"",saveErr:""};render()};
 }
 // ── 처음 화면(QR 촬영 직후) 3초 안내 오버레이 ─────────────────────
 // 송장에 이름·전화번호·주소를 안 적어 입금 확인이 안 되는 일을 줄이려고
